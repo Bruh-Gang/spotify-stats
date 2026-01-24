@@ -3,6 +3,7 @@ from spotipy.oauth2 import SpotifyOAuth
 import pandas as pd
 import os
 import time
+import sys
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -47,11 +48,10 @@ def get_playlist_tracks(sp, playlist_id):
         results = sp.playlist_tracks(playlist_id)
     except Exception as e:
         print("that playlist is private or doesnt exist")
-        return []
+        sys.exit(1)
 
     tracks.extend(results["items"])
 
-    # spotify gives you 100 tracks at a time max
     while results["next"]:
         time.sleep(0.1)
         results = sp.next(results)
@@ -117,12 +117,79 @@ def build_track_dataframe(sp, tracks):
     return df
 
 
+def get_vibe(avg_energy, avg_valence):
+    # my own vibe algorithm lol
+    if avg_energy > 0.7 and avg_valence > 0.5:
+        return "hype"
+    elif avg_energy < 0.45 and avg_valence < 0.4:
+        return "chill"
+    elif avg_energy < 0.5 and avg_valence < 0.35:
+        return "sad"
+    else:
+        return "mixed"
+
+
+def format_duration(total_ms):
+    total_seconds = total_ms // 1000
+    hours = total_seconds // 3600
+    minutes = (total_seconds % 3600) // 60
+    seconds = total_seconds % 60
+    if hours > 0:
+        return f"{hours}h {minutes}m {seconds}s"
+    return f"{minutes}m {seconds}s"
+
+
+def analyze_playlist(sp, playlist_url):
+    playlist_id = extract_playlist_id(playlist_url)
+
+    print(f"\nfetching playlist info...")
+    try:
+        playlist_info = sp.playlist(playlist_id, fields="name,id,tracks.total")
+    except Exception:
+        print("that playlist is private or doesnt exist")
+        sys.exit(1)
+
+    playlist_name = playlist_info["name"]
+    print(f"got it! analyzing '{playlist_name}'...\n")
+
+    raw_tracks = get_playlist_tracks(sp, playlist_id)
+    print(f"fetching audio features for {len(raw_tracks)} tracks...")
+    df = build_track_dataframe(sp, raw_tracks)
+
+    avg_energy = df["energy"].mean()
+    avg_valence = df["valence"].mean()
+    avg_dance = df["danceability"].mean()
+    avg_acousticness = df["acousticness"].mean()
+    avg_instrumentalness = df["instrumentalness"].mean()
+    avg_tempo = df["tempo"].mean()
+    avg_loudness = df["loudness"].mean()
+    total_duration = df["duration_ms"].sum()
+
+    vibe = get_vibe(avg_energy, avg_valence)
+
+    # this is so satisfying to look at
+    print("=====================================")
+    print("SPOTIFY STATS - Playlist Analysis")
+    print("=====================================")
+    print(f"\nPlaylist: {playlist_name}")
+    print(f"Tracks: {len(df)}")
+    print(f"Duration: {format_duration(total_duration)}")
+    print(f"\nVibe: {vibe}")
+    print("\n-------------------------------------")
+    print("Audio Features (averages):")
+    print("-------------------------------------")
+    print(f"  Danceability:      {avg_dance:.2f}")
+    print(f"  Energy:            {avg_energy:.2f}")
+    print(f"  Valence:           {avg_valence:.2f}")
+    print(f"  Acousticness:      {avg_acousticness:.2f}")
+    print(f"  Instrumentalness:  {avg_instrumentalness:.2f}")
+    print(f"  Tempo:             {avg_tempo:.1f} BPM")
+    print(f"  Loudness:          {avg_loudness:.1f} dB")
+
+    return df
+
+
 if __name__ == "__main__":
     playlist_url = input("paste your spotify playlist url: ")
     sp = get_spotify_client()
-    pid = extract_playlist_id(playlist_url)
-    tracks = get_playlist_tracks(sp, pid)
-    print(f"got {len(tracks)} tracks, fetching audio features...")
-    df = build_track_dataframe(sp, tracks)
-    print(df[["name", "artist", "danceability", "energy", "valence", "tempo"]].head(10))
-    print(f"\ntotal tracks with features: {len(df.dropna())}")
+    df = analyze_playlist(sp, playlist_url)
