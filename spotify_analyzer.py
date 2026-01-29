@@ -5,6 +5,7 @@ import os
 import time
 import sys
 from dotenv import load_dotenv
+import charts
 
 load_dotenv()
 
@@ -28,7 +29,6 @@ def get_spotify_client():
 
 
 def extract_playlist_id(playlist_input):
-    # handles full url or just the id
     if "open.spotify.com/playlist/" in playlist_input:
         pid = playlist_input.split("playlist/")[1]
         if "?" in pid:
@@ -186,10 +186,20 @@ def analyze_playlist(sp, playlist_url):
     print(f"  Tempo:             {avg_tempo:.1f} BPM")
     print(f"  Loudness:          {avg_loudness:.1f} dB")
 
-    return df
+    feature_avgs = {
+        "danceability": avg_dance,
+        "energy": avg_energy,
+        "valence": avg_valence,
+        "acousticness": avg_acousticness,
+        "instrumentalness": avg_instrumentalness,
+    }
+    charts.make_radar_chart(feature_avgs, playlist_name)
+    charts.make_bar_chart(df, playlist_name)
+
+    return df, feature_avgs, playlist_name
 
 
 if __name__ == "__main__":
     playlist_url = input("paste your spotify playlist url: ")
     sp = get_spotify_client()
-    df = analyze_playlist(sp, playlist_url)
+    analyze_playlist(sp, playlist_url)
