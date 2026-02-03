@@ -4,6 +4,7 @@ import pandas as pd
 import os
 import time
 import sys
+from collections import Counter
 from dotenv import load_dotenv
 import charts
 
@@ -71,6 +72,7 @@ def build_track_dataframe(sp, tracks):
 
         track_ids.append(track["id"])
         artists = [a["name"] for a in track["artists"]]
+        artist_ids = [a["id"] for a in track["artists"]]
         duration_ms = track.get("duration_ms", 0)
 
         track_data.append({
@@ -78,6 +80,7 @@ def build_track_dataframe(sp, tracks):
             "name": track["name"],
             "artist": artists[0],
             "all_artists": artists,
+            "artist_ids": artist_ids,
             "album": track["album"]["name"],
             "popularity": track.get("popularity", 0),
             "duration_ms": duration_ms,
@@ -115,6 +118,26 @@ def build_track_dataframe(sp, tracks):
     df = df.merge(features_df, on="id", how="left")
 
     return df
+
+
+def get_artist_genres(sp, artist_ids_list):
+    all_ids = []
+    for ids in artist_ids_list:
+        all_ids.extend(ids)
+    unique_ids = list(set(all_ids))
+
+    genres_by_artist = {}
+
+    # again with the 50 limit lol
+    for i in range(0, len(unique_ids), 50):
+        batch = unique_ids[i:i + 50]
+        time.sleep(0.1)
+        result = sp.artists(batch)
+        for artist in result["artists"]:
+            if artist:
+                genres_by_artist[artist["id"]] = artist.get("genres", [])
+
+    return genres_by_artist
 
 
 def get_vibe(avg_energy, avg_valence):
@@ -156,6 +179,17 @@ def analyze_playlist(sp, playlist_url):
     print(f"fetching audio features for {len(raw_tracks)} tracks...")
     df = build_track_dataframe(sp, raw_tracks)
 
+    print("getting artist genres...")
+    genres_by_artist = get_artist_genres(sp, df["artist_ids"].tolist())
+
+    all_genres = []
+    for ids in df["artist_ids"]:
+        for aid in ids:
+            all_genres.extend(genres_by_artist.get(aid, []))
+
+    genre_counts = Counter(all_genres)
+    artist_counts = Counter(df["artist"].tolist())
+
     avg_energy = df["energy"].mean()
     avg_valence = df["valence"].mean()
     avg_dance = df["danceability"].mean()
@@ -185,6 +219,17 @@ def analyze_playlist(sp, playlist_url):
     print(f"  Instrumentalness:  {avg_instrumentalness:.2f}")
     print(f"  Tempo:             {avg_tempo:.1f} BPM")
     print(f"  Loudness:          {avg_loudness:.1f} dB")
+    print("\n-------------------------------------")
+    print("Top 10 Artists:")
+    print("-------------------------------------")
+    for i, (artist, count) in enumerate(artist_counts.most_common(10), 1):
+        track_word = "track" if count == 1 else "tracks"
+        print(f"  {i}. {artist.ljust(22)} ({count} {track_word})")
+    print("\n-------------------------------------")
+    print("Top Genres:")
+    print("-------------------------------------")
+    for i, (genre, count) in enumerate(genre_counts.most_common(8), 1):
+        print(f"  {i}. {genre.ljust(22)} ({count} occurrences)")
 
     feature_avgs = {
         "danceability": avg_dance,
