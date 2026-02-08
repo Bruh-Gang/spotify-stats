@@ -1,5 +1,7 @@
 import matplotlib.pyplot as plt
+import matplotlib.patches as mpatches
 import numpy as np
+import pandas as pd
 
 # radar charts are hard to make wtf
 def make_radar_chart(feature_avgs, playlist_name):
@@ -61,3 +63,31 @@ def make_bar_chart(df, playlist_name):
     plt.savefig("playlist_bars.png", dpi=150, bbox_inches="tight")
     plt.close()
     print("bar chart saved to: playlist_bars.png")
+
+
+def make_comparison_chart(avgs1, avgs2, name1, name2):
+    features = ["danceability", "energy", "valence", "acousticness", "instrumentalness"]
+    vals1 = [avgs1.get(f, 0) for f in features]
+    vals2 = [avgs2.get(f, 0) for f in features]
+
+    x = np.arange(len(features))
+    width = 0.35
+
+    fig, ax = plt.subplots(figsize=(9, 5))
+
+    bars1 = ax.bar(x - width / 2, vals1, width, label=name1[:25], color="#1DB954", edgecolor="black", linewidth=0.5)
+    bars2 = ax.bar(x + width / 2, vals2, width, label=name2[:25], color="#FF6B6B", edgecolor="black", linewidth=0.5)
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(features)
+    ax.set_ylim(0, 1.1)
+    ax.set_ylabel("Average Score")
+    ax.set_title("Playlist Comparison")
+    ax.legend()
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+
+    plt.tight_layout()
+    plt.savefig("comparison_chart.png", dpi=150, bbox_inches="tight")
+    plt.close()
+    print("comparison chart saved to: comparison_chart.png")

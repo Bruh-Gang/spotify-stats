@@ -3,6 +3,7 @@ from spotipy.oauth2 import SpotifyOAuth
 import pandas as pd
 import os
 import time
+import argparse
 import sys
 from collections import Counter
 from dotenv import load_dotenv
@@ -244,7 +245,45 @@ def analyze_playlist(sp, playlist_url):
     return df, feature_avgs, playlist_name
 
 
+def compare_playlists(sp, url1, url2):
+    print("analyzing playlist 1...")
+    df1, avgs1, name1 = analyze_playlist(sp, url1)
+    print("\n\nanalyzing playlist 2...")
+    df2, avgs2, name2 = analyze_playlist(sp, url2)
+
+    # side by side comparison - the formatting here is a bit janky but it works
+    print("\n\n========================================")
+    print("COMPARISON")
+    print("========================================")
+    print(f"{'Feature'.ljust(20)} {'  ' + name1[:20].ljust(22)} {'  ' + name2[:20]}")
+    print("-" * 68)
+
+    features = ["danceability", "energy", "valence", "acousticness", "instrumentalness"]
+    for feat in features:
+        v1 = avgs1.get(feat, 0)
+        v2 = avgs2.get(feat, 0)
+        label = feat.ljust(20)
+        print(f"{label} {str(round(v1, 3)).ljust(24)} {str(round(v2, 3))}")
+
+    print("-" * 68)
+    vibe1 = get_vibe(avgs1["energy"], avgs1["valence"])
+    vibe2 = get_vibe(avgs2["energy"], avgs2["valence"])
+    print(f"{'Vibe'.ljust(20)} {vibe1.ljust(24)} {vibe2}")
+
+    charts.make_comparison_chart(avgs1, avgs2, name1, name2)
+
+
 if __name__ == "__main__":
-    playlist_url = input("paste your spotify playlist url: ")
+    parser = argparse.ArgumentParser(description="spotify playlist analyzer")
+    parser.add_argument("--playlist", type=str, help="spotify playlist url or uri")
+    parser.add_argument("--compare", nargs=2, metavar=("URL1", "URL2"), help="compare two playlists")
+    args = parser.parse_args()
+
     sp = get_spotify_client()
-    analyze_playlist(sp, playlist_url)
+
+    if args.compare:
+        compare_playlists(sp, args.compare[0], args.compare[1])
+    elif args.playlist:
+        analyze_playlist(sp, args.playlist)
+    else:
+        parser.print_help()
