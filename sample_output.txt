@@ -1,0 +1,61 @@
+=====================================
+SPOTIFY STATS - Playlist Analysis
+=====================================
+
+Playlist: late night drives
+Playlist ID: 37i9dQZF1DX6ziVCJnEm59
+Tracks: 47
+Duration: 2h 34m 12s
+
+Vibe: chill
+
+-------------------------------------
+Audio Features (averages):
+-------------------------------------
+  Danceability:      0.62
+  Energy:            0.41
+  Valence:           0.35
+  Acousticness:      0.54
+  Instrumentalness:  0.08
+  Tempo:             108.4 BPM
+  Loudness:          -9.3 dB
+
+-------------------------------------
+Top 10 Artists:
+-------------------------------------
+  1. Frank Ocean         (5 tracks)
+  2. Daniel Caesar       (4 tracks)
+  3. SZA                 (3 tracks)
+  4. Tyler, the Creator  (3 tracks)
+  5. Steve Lacy          (3 tracks)
+  6. Brent Faiyaz        (3 tracks)
+  7. PARTYNEXTDOOR       (2 tracks)
+  8. Jorja Smith         (2 tracks)
+  9. Sonder              (2 tracks)
+  10. Cautious Clay      (1 track)
+
+-------------------------------------
+Top Genres:
+-------------------------------------
+  1. neo soul            (12 occurrences)
+  2. r&b                 (11 occurrences)
+  3. alternative r&b     (9 occurrences)
+  4. indie r&b           (7 occurrences)
+  5. rap                 (4 occurrences)
+  6. hip hop             (4 occurrences)
+  7. lo-fi beats         (3 occurrences)
+  8. indie pop           (2 occurrences)
+
+-------------------------------------
+Track List (with features):
+-------------------------------------
+  Nights - Frank Ocean             | dance: 0.71 | energy: 0.44 | valence: 0.29
+  Get You - Daniel Caesar          | dance: 0.59 | energy: 0.35 | valence: 0.41
+  Super Rich Kids - Frank Ocean    | dance: 0.65 | energy: 0.48 | valence: 0.38
+  Do You Miss Me? - Brent Faiyaz  | dance: 0.55 | energy: 0.31 | valence: 0.22
+  Garden - SZA                     | dance: 0.68 | energy: 0.52 | valence: 0.44
+  ... (42 more tracks)
+
+=====================================
+radar chart saved to: playlist_radar.png
+=====================================

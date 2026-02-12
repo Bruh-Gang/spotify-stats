@@ -31,6 +31,7 @@ def get_spotify_client():
 
 
 def extract_playlist_id(playlist_input):
+    # handles full url or just the id
     if "open.spotify.com/playlist/" in playlist_input:
         pid = playlist_input.split("playlist/")[1]
         if "?" in pid:
@@ -54,8 +55,9 @@ def get_playlist_tracks(sp, playlist_id):
 
     tracks.extend(results["items"])
 
+    # pagination - spotify only gives you 100 at a time
     while results["next"]:
-        time.sleep(0.1)
+        time.sleep(0.1)  # dont get rate limited
         results = sp.next(results)
         tracks.extend(results["items"])
 
@@ -69,7 +71,7 @@ def build_track_dataframe(sp, tracks):
     for item in tracks:
         track = item.get("track")
         if track is None or track.get("id") is None:
-            continue
+            continue  # skip local files
 
         track_ids.append(track["id"])
         artists = [a["name"] for a in track["artists"]]
@@ -89,7 +91,7 @@ def build_track_dataframe(sp, tracks):
 
     df = pd.DataFrame(track_data)
 
-    # spotify api only lets you do 50 at a time which is annoying
+    # fetch audio features - spotify api only lets you do 50 at a time which is annoying
     all_features = []
     for i in range(0, len(track_ids), 50):
         batch = track_ids[i:i + 50]
@@ -113,15 +115,21 @@ def build_track_dataframe(sp, tracks):
             "loudness": f["loudness"],
             "speechiness": f["speechiness"],
             "liveness": f["liveness"],
+            "key": f["key"],
+            "mode": f["mode"],
+            "time_signature": f["time_signature"],
         })
 
     features_df = pd.DataFrame(feature_rows)
+
+    # merge on id
     df = df.merge(features_df, on="id", how="left")
 
     return df
 
 
 def get_artist_genres(sp, artist_ids_list):
+    # flatten all artist ids and deduplicate
     all_ids = []
     for ids in artist_ids_list:
         all_ids.extend(ids)
@@ -163,7 +171,7 @@ def format_duration(total_ms):
     return f"{minutes}m {seconds}s"
 
 
-def analyze_playlist(sp, playlist_url):
+def analyze_playlist(sp, playlist_url, output_file=None):
     playlist_id = extract_playlist_id(playlist_url)
 
     print(f"\nfetching playlist info...")
@@ -183,6 +191,7 @@ def analyze_playlist(sp, playlist_url):
     print("getting artist genres...")
     genres_by_artist = get_artist_genres(sp, df["artist_ids"].tolist())
 
+    # collect all genres across playlist
     all_genres = []
     for ids in df["artist_ids"]:
         for aid in ids:
@@ -203,35 +212,54 @@ def analyze_playlist(sp, playlist_url):
     vibe = get_vibe(avg_energy, avg_valence)
 
     # this is so satisfying to look at
-    print("=====================================")
-    print("SPOTIFY STATS - Playlist Analysis")
-    print("=====================================")
-    print(f"\nPlaylist: {playlist_name}")
-    print(f"Tracks: {len(df)}")
-    print(f"Duration: {format_duration(total_duration)}")
-    print(f"\nVibe: {vibe}")
-    print("\n-------------------------------------")
-    print("Audio Features (averages):")
-    print("-------------------------------------")
-    print(f"  Danceability:      {avg_dance:.2f}")
-    print(f"  Energy:            {avg_energy:.2f}")
-    print(f"  Valence:           {avg_valence:.2f}")
-    print(f"  Acousticness:      {avg_acousticness:.2f}")
-    print(f"  Instrumentalness:  {avg_instrumentalness:.2f}")
-    print(f"  Tempo:             {avg_tempo:.1f} BPM")
-    print(f"  Loudness:          {avg_loudness:.1f} dB")
-    print("\n-------------------------------------")
-    print("Top 10 Artists:")
-    print("-------------------------------------")
+    lines = []
+    lines.append("=====================================")
+    lines.append("SPOTIFY STATS - Playlist Analysis")
+    lines.append("=====================================")
+    lines.append(f"\nPlaylist: {playlist_name}")
+    lines.append(f"Playlist ID: {playlist_id}")
+    lines.append(f"Tracks: {len(df)}")
+    lines.append(f"Duration: {format_duration(total_duration)}")
+    lines.append(f"\nVibe: {vibe}")
+    lines.append("\n-------------------------------------")
+    lines.append("Audio Features (averages):")
+    lines.append("-------------------------------------")
+    lines.append(f"  Danceability:      {avg_dance:.2f}")
+    lines.append(f"  Energy:            {avg_energy:.2f}")
+    lines.append(f"  Valence:           {avg_valence:.2f}")
+    lines.append(f"  Acousticness:      {avg_acousticness:.2f}")
+    lines.append(f"  Instrumentalness:  {avg_instrumentalness:.2f}")
+    lines.append(f"  Tempo:             {avg_tempo:.1f} BPM")
+    lines.append(f"  Loudness:          {avg_loudness:.1f} dB")
+    lines.append("\n-------------------------------------")
+    lines.append("Top 10 Artists:")
+    lines.append("-------------------------------------")
     for i, (artist, count) in enumerate(artist_counts.most_common(10), 1):
         track_word = "track" if count == 1 else "tracks"
-        print(f"  {i}. {artist.ljust(22)} ({count} {track_word})")
-    print("\n-------------------------------------")
-    print("Top Genres:")
-    print("-------------------------------------")
+        lines.append(f"  {i}. {artist.ljust(22)} ({count} {track_word})")
+    lines.append("\n-------------------------------------")
+    lines.append("Top Genres:")
+    lines.append("-------------------------------------")
     for i, (genre, count) in enumerate(genre_counts.most_common(8), 1):
-        print(f"  {i}. {genre.ljust(22)} ({count} occurrences)")
+        lines.append(f"  {i}. {genre.ljust(22)} ({count} occurrences)")
+    lines.append("\n-------------------------------------")
+    lines.append("Track List (with features):")
+    lines.append("-------------------------------------")
+    for _, row in df.head(10).iterrows():
+        name_artist = f"{row['name']} - {row['artist']}"[:34]
+        lines.append(
+            f"  {name_artist.ljust(36)} | "
+            f"dance: {row['danceability']:.2f} | "
+            f"energy: {row['energy']:.2f} | "
+            f"valence: {row['valence']:.2f}"
+        )
+    if len(df) > 10:
+        lines.append(f"  ... ({len(df) - 10} more tracks)")
 
+    output = "\n".join(lines)
+    print(output)
+
+    # generate charts
     feature_avgs = {
         "danceability": avg_dance,
         "energy": avg_energy,
@@ -241,6 +269,11 @@ def analyze_playlist(sp, playlist_url):
     }
     charts.make_radar_chart(feature_avgs, playlist_name)
     charts.make_bar_chart(df, playlist_name)
+
+    if output_file:
+        with open(output_file, "w") as f:
+            f.write(output)
+        print(f"\nreport saved to {output_file}")
 
     return df, feature_avgs, playlist_name
 
@@ -277,6 +310,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="spotify playlist analyzer")
     parser.add_argument("--playlist", type=str, help="spotify playlist url or uri")
     parser.add_argument("--compare", nargs=2, metavar=("URL1", "URL2"), help="compare two playlists")
+    parser.add_argument("--export", type=str, help="export report to file", metavar="FILE")
     args = parser.parse_args()
 
     sp = get_spotify_client()
@@ -284,6 +318,6 @@ if __name__ == "__main__":
     if args.compare:
         compare_playlists(sp, args.compare[0], args.compare[1])
     elif args.playlist:
-        analyze_playlist(sp, args.playlist)
+        analyze_playlist(sp, args.playlist, output_file=args.export)
     else:
         parser.print_help()

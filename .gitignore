@@ -1,6 +1,16 @@
 .env
 __pycache__/
 *.pyc
+*.pyo
 .cache/
 .spotify_cache
+*.png
+*.jpg
+venv/
+env/
+.venv/
+*.egg-info/
+dist/
+build/
 .DS_Store
+report.txt
